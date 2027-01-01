@@ -1,0 +1,36 @@
+name: CI — Security Tests & Red-Team Eval
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  security-checks:
+    runs-on: ubuntu-latest
+    env:
+      LLM_PROVIDER: local
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies (no Postgres/Streamlit needed for CI gate)
+        run: pip install fastapi uvicorn pydantic httpx pytest python-multipart pypdf
+
+      - name: Run pytest security & workflow suite
+        run: pytest -v
+
+      - name: Run 32-case Red-Team Eval Harness
+        run: python evals/redteam_eval.py
+
+      - name: Upload eval scorecard artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redteam-eval-scorecard
+          path: evals/latest_report.*
